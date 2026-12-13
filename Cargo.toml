@@ -1,6 +1,6 @@
 [package]
 name = "ferrum-browser"
-version = "0.2.0"
+version = "0.5.0"
 edition = "2024"
 description = "Navegador desktop ultraleve baseado em Chromium (WebView2) com interface 100% nativa em Rust (CraftLab Edition)"
 

@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ferrum Browser — Navegador Ultraleve em Rust com Turbo Shield Pro &amp; Kit Dev Agêntico | CraftLab AI</title>
+<meta name="description" content="Ferrum Browser é um navegador desktop open-source para Windows 10/11 escrito em Rust (egui + softbuffer CPU 2D, ~13 MB RAM) com motor Chromium WebView2, bloqueador Turbo Shield Pro em 6 camadas e Kit Dev Antigravity Studio nativo.">
+<meta name="keywords" content="Ferrum Browser, Rust browser, navegador em Rust, lightweight Windows browser, Chromium WebView2, egui, softbuffer, adblocker, privacy browser, anti-tracker, Antigravity Studio, AI coding browser, CraftLab AI">
+<link rel="canonical" href="https://craftlab-ai.github.io/ferrum-browser/">
+<link rel="icon" type="image/svg+xml" href="assets/craftlab-mark.svg">
+<link rel="icon" href="assets/favicon.ico">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0A0A0B">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CraftLab AI">
+<meta property="og:title" content="Ferrum Browser — Navegador em Rust (~13 MB RAM) + Turbo Shield Pro + Kit Dev Agêntico">
+<meta property="og:description" content="Shell 100% nativo em Rust, motor Chromium WebView2, bloqueador em 6 camadas e área de trabalho agêntica estilo Antigravity integrada. Open-source MIT pela CraftLab AI.">
+<meta property="og:url" content="https://craftlab-ai.github.io/ferrum-browser/">
+<meta property="og:image" content="https://craftlab-ai.github.io/ferrum-browser/assets/ferrum-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ferrum Browser — Rust Native Browser &amp; Agentic Dev Studio">
+<meta name="twitter:description" content="~13 MB RAM shell in Rust, Chromium WebView2, 6-layer ad &amp; tracker shield, and built-in Antigravity Studio. Free Windows .exe (MIT).">
+<meta name="twitter:image" content="https://craftlab-ai.github.io/ferrum-browser/assets/ferrum-og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://craftlab-ai.github.io/#org",
+      "name": "CraftLab AI",
+      "url": "https://craftlab-ai.github.io/",
+      "sameAs": ["https://github.com/craftlab-ai"]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Ferrum Browser",
+      "applicationCategory": "BrowserApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "0.5.0",
+      "url": "https://craftlab-ai.github.io/ferrum-browser/",
+      "downloadUrl": "https://github.com/craftlab-ai/ferrum-browser/releases/download/v0.5.0/FerrumBrowser-v0.5.0-win-x64.exe",
+      "fileSize": "8.4MB",
+      "license": "https://opensource.org/licenses/MIT",
+      "screenshot": "https://craftlab-ai.github.io/ferrum-browser/assets/ferrum-og.png",
+      "description": "Lightweight Windows desktop web browser with a 100% native Rust CPU 2D shell (~13 MB RAM), Chromium WebView2 engine, 6-layer Turbo Shield Pro ad/tracker blocker, and built-in Antigravity Agentic Studio.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {"@id": "https://craftlab-ai.github.io/#org"}
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "ferrum-browser",
+      "codeRepository": "https://github.com/craftlab-ai/ferrum-browser",
+      "programmingLanguage": ["Rust"],
+      "runtimePlatform": "Windows x64 (WebView2)",
+      "license": "https://opensource.org/licenses/MIT",
+      "author": {"@id": "https://craftlab-ai.github.io/#org"}
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Ferrum Browser v0.5 — Demo Oficial (Rust, Turbo Shield Pro & Kit Dev Agêntico)",
+      "description": "Demonstração ao vivo do Ferrum Browser v0.5 rodando no Windows 11: design A3 Stealth Monochrome, tema Preto e Claro Branco, navegação Chromium com Turbo Shield Pro em 6 camadas e Kit Dev Antigravity Studio em modo híbrido e tela cheia.",
+      "thumbnailUrl": "https://craftlab-ai.github.io/ferrum-browser/assets/ferrum-og.png",
+      "contentUrl": "https://craftlab-ai.github.io/ferrum-browser/assets/ferrum-demo.mp4",
+      "uploadDate": "2026-12-13",
+      "publisher": {"@id": "https://craftlab-ai.github.io/#org"}
+    }
+  ]
+}
+</script>
+<style>
+@font-face{font-family:Sans;src:url(assets/fonts/sans.ttf);font-weight:200 800;font-display:swap}
+@font-face{font-family:Mono;src:url(assets/fonts/mono.ttf);font-weight:100 800;font-display:swap}
+:root{
+  --bg:#0A0A0B;
+  --surface:#121316;
+  --surface-2:#191B20;
+  --ink:#F6F7F2;
+  --muted:#A1A7B3;
+  --line:#252830;
+  --lime:#C8F542;
+  --lime-ink:#0A0A0B;
+  --grid-line:rgba(255,255,255,.035);
+  --bar-bg:rgba(10,10,11,.88);
+  --radius:16px;
+}
+html[data-theme="light"]{
+  --bg:#FAFAFA;
+  --surface:#FFFFFF;
+  --surface-2:#F2F3F5;
+  --ink:#0D0E11;
+  --muted:#525866;
+  --line:#E2E4E9;
+  --lime:#111317;
+  --lime-ink:#FAFAFA;
+  --grid-line:rgba(0,0,0,.045);
+  --bar-bg:rgba(250,250,250,.90);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{
+  font:500 17px/1.6 Sans,system-ui,-apple-system,Segoe UI,sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+  background-image:
+    linear-gradient(var(--grid-line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+  background-size:36px 36px;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .2s,color .2s;
+}
+a{color:inherit}
+.wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+
+/* Top bar */
+.bar{
+  position:sticky;top:0;z-index:20;
+  background:var(--bar-bg);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.bar .wrap{display:flex;justify-content:space-between;align-items:center;height:66px;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font:800 17px Mono,ui-monospace,monospace;letter-spacing:-.02em}
+.brand img{width:32px;height:32px;border-radius:8px;display:block;border:1px solid var(--line);background:#0A0A0B}
+.brand .sep{color:var(--muted);font-weight:500}
+.bar nav{display:flex;gap:20px;align-items:center;font:600 12.5px Mono,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.bar nav a{text-decoration:none;transition:color .15s}
+.bar nav a:hover{color:var(--ink)}
+.theme-btn{
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);
+  border-radius:9px;padding:7px 11px;cursor:pointer;font:700 12px Mono,ui-monospace,monospace;
+  transition:border-color .15s;
+}
+.theme-btn:hover{border-color:var(--lime)}
+.bar .go{
+  background:var(--lime);color:var(--lime-ink);
+  padding:8px 14px;border-radius:10px;font-weight:800;
+}
+.bar .go:hover{color:var(--lime-ink);opacity:.92}
+
+/* Hero */
+.hero{padding:76px 0 56px;max-width:960px}
+.pill{
+  display:inline-flex;align-items:center;gap:8px;
+  font:700 12px Mono,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;
+  border:1px solid var(--line);border-radius:999px;padding:6px 14px;
+  background:var(--surface);color:var(--lime);margin-bottom:22px;
+}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lime);display:inline-block}
+h1{font:800 clamp(38px,6vw,70px)/1.03 Sans,system-ui,sans-serif;letter-spacing:-.035em}
+h1 .accent{color:var(--lime)}
+.sub{margin-top:22px;max-width:42em;font-size:19.5px;color:var(--muted);line-height:1.55}
+.cta{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap;align-items:center}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  border:1.5px solid var(--lime);border-radius:12px;padding:12px 20px;
+  font:700 15px Sans,system-ui,sans-serif;text-decoration:none;
+  background:var(--lime);color:var(--lime-ink);cursor:pointer;transition:transform .15s,opacity .15s;
+}
+.btn:hover{transform:translateY(-1px);opacity:.94}
+.btn.alt{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.btn.alt:hover{border-color:var(--muted)}
+.hero-meta{
+  margin-top:16px;font:600 12.5px Mono,ui-monospace,monospace;color:var(--muted);
+  display:flex;gap:18px;flex-wrap:wrap;
+}
+
+/* Video stage */
+.stage-wrap{padding:0 0 72px}
+.video-frame{
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;
+  overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.38);
+}
+.video-chrome{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:11px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);
+  font:600 12px Mono,ui-monospace,monospace;color:var(--muted);gap:12px;flex-wrap:wrap;
+}
+.dots{display:flex;gap:7px;align-items:center}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}
+.dots i:first-child{background:var(--lime)}
+.video-actions{display:flex;gap:8px;align-items:center}
+.video-actions button,.video-actions a{
+  font:700 11.5px Mono,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.05em;
+  background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  padding:4px 10px;cursor:pointer;text-decoration:none;
+}
+.video-actions button:hover,.video-actions a:hover{border-color:var(--lime);color:var(--lime)}
+.video-frame video{width:100%;height:auto;display:block;background:#0A0A0B;aspect-ratio:16/9}
+
+/* Sections */
+section{padding:72px 0;border-top:1px solid var(--line)}
+.kicker{font:700 12px Mono,ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--lime);margin-bottom:12px}
+h2{font:800 clamp(28px,4vw,42px)/1.08 Sans,system-ui,sans-serif;letter-spacing:-.025em;margin-bottom:16px;max-width:22em}
+.lead{max-width:44em;font-size:18px;color:var(--muted)}
+
+/* Pillars & Benchmark */
+.pillars{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:32px}
+.pillar{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px;display:flex;flex-direction:column;gap:8px;
+}
+.pillar .idx{font:800 28px Mono,ui-monospace,monospace;color:var(--lime);letter-spacing:-.02em}
+.pillar h3{font:800 18px Sans,system-ui,sans-serif}
+.pillar p{font-size:14.5px;color:var(--muted);line-height:1.5}
+
+.bench{
+  margin-top:26px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:24px;display:grid;gap:14px;
+}
+.bench-row{display:grid;grid-template-columns:230px 1fr 90px;gap:14px;align-items:center;font:600 13.5px Mono,ui-monospace,monospace}
+.bench-bar{height:12px;background:var(--surface-2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+.bench-fill{height:100%;border-radius:999px;background:var(--muted)}
+.bench-fill.ferrum{background:var(--lime)}
+
+/* Interactive Gallery */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 18px}
+.flt{
+  font:700 12.5px Mono,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.05em;
+  background:var(--surface);color:var(--muted);border:1px solid var(--line);
+  border-radius:999px;padding:7px 14px;cursor:pointer;transition:all .15s;
+}
+.flt:hover{color:var(--ink);border-color:var(--muted)}
+.flt.active{background:var(--lime);color:var(--lime-ink);border-color:var(--lime)}
+
+.gallery-stage{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+}
+.gallery-stage img{width:100%;height:auto;display:block;background:var(--surface-2)}
+.gallery-caption{
+  padding:16px 20px;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.gallery-caption strong{font:700 15px Mono,ui-monospace,monospace;color:var(--lime)}
+.gallery-caption span{color:var(--muted);font-size:15px}
+
+/* Rules / 6 Layers */
+.rules{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:0 44px;margin-top:22px}
+.rules li{display:grid;grid-template-columns:46px 1fr;gap:8px;padding:22px 0;border-top:1px solid var(--line)}
+.rules .n{font:800 14px Mono,ui-monospace,monospace;color:var(--lime);padding-top:4px}
+.rules h3{font:800 19px Sans,system-ui,sans-serif;margin-bottom:4px}
+.rules p{color:var(--muted);font-size:15px}
+
+/* Feature Rows */
+.row{
+  display:grid;grid-template-columns:.95fr 1.05fr;gap:36px;align-items:center;
+  padding:32px 0;border-top:1px solid var(--line);
+}
+.row:first-of-type{border-top:0;padding-top:24px}
+.badge{
+  display:inline-block;font:700 11.5px Mono,ui-monospace,monospace;text-transform:uppercase;
+  letter-spacing:.07em;background:var(--surface);color:var(--lime);
+  border:1px solid var(--line);border-radius:999px;padding:4px 11px;
+}
+.row h3{font:800 28px Sans,system-ui,sans-serif;margin:12px 0 10px;letter-spacing:-.02em}
+.row p{color:var(--muted);font-size:16px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tags span{
+  font:600 12px Mono,ui-monospace,monospace;border:1px solid var(--line);
+  border-radius:8px;padding:4px 10px;background:var(--surface);color:var(--ink);
+}
+.shot img{
+  width:100%;height:auto;display:block;border:1px solid var(--line);
+  border-radius:14px;background:var(--surface-2);
+}
+
+/* CLI Box & Shortcuts */
+.cli-box{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.cli-head{
+  display:flex;justify-content:space-between;align-items:center;padding:10px 16px;
+  border-bottom:1px solid var(--line);background:var(--surface-2);flex-wrap:wrap;gap:10px;
+}
+.cli-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.cli-tab{
+  font:700 12.5px Mono,ui-monospace,monospace;background:transparent;color:var(--muted);
+  border:1px solid transparent;border-radius:8px;padding:5px 11px;cursor:pointer;
+}
+.cli-tab.active{background:var(--bg);color:var(--lime);border-color:var(--line)}
+.copy-btn{
+  font:700 12px Mono,ui-monospace,monospace;background:var(--bg);color:var(--ink);
+  border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer;
+}
+.copy-btn:hover{border-color:var(--lime);color:var(--lime)}
+pre.cli-pre{padding:18px 20px;overflow:auto;font:500 13.5px/1.65 Mono,ui-monospace,monospace;color:var(--ink)}
+
+.shortcuts{
+  margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+}
+.sc{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 16px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;
+}
+.sc kbd{
+  font:700 12px Mono,ui-monospace,monospace;background:var(--surface-2);color:var(--lime);
+  border:1px solid var(--line);border-radius:7px;padding:3px 8px;white-space:nowrap;
+}
+.sc span{color:var(--muted)}
+
+/* Mission / CTA Banner */
+.mission{
+  background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:42px;
+}
+.mission h2{max-width:22em;line-height:1.12}
+
+footer{border-top:1px solid var(--line);padding:48px 0 64px;font-size:14.5px;color:var(--muted)}
+footer .cols{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:30px}
+footer h4{font:700 12px Mono,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--ink);margin-bottom:10px}
+footer a{display:block;text-decoration:none;margin:5px 0}
+footer a:hover{color:var(--ink);text-decoration:underline}
+
+@media(max-width:900px){
+  .pillars{grid-template-columns:repeat(2,1fr)}
+  .row,.rules,.shortcuts,footer .cols{grid-template-columns:1fr}
+  .bench-row{grid-template-columns:1fr;gap:6px}
+  .bar nav a:not(.go){display:none}
+  .mission{padding:26px}
+  .hero{padding:52px 0 42px}
+}
+@media(max-width:540px){
+  .pillars{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="https://craftlab-ai.github.io/">
+      <img src="assets/craftlab-mark.svg" alt="CraftLab AI monogram" width="32" height="32">
+      <span>CraftLab AI</span>
+      <span class="sep">/</span>
+      <span>Ferrum</span>
+    </a>
+    <nav>
+      <a href="#demo">Demo</a>
+      <a href="#arquitetura">Arquitetura</a>
+      <a href="#shield">Turbo Shield</a>
+      <a href="#kitdev">Kit Dev</a>
+      <a href="#download">Instalar</a>
+      <button class="theme-btn" id="themeToggle" type="button" title="Alternar tema Preto / Claro Branco">◐ Tema</button>
+      <a class="go" href="https://github.com/craftlab-ai/ferrum-browser/releases/latest">Baixar .exe</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero" style="border-top:0">
+    <span class="pill">CraftLab AI · Rust Native Shell · v0.5.0 · MIT</span>
+    <h1>O navegador em Rust de <span class="accent">~13 MB RAM</span> que vira estúdio agêntico.</h1>
+    <p class="sub">Interface 100% nativa em Rust (<code>egui</code> + <code>softbuffer</code> CPU 2D), motor web <strong>Chromium WebView2</strong>, bloqueador <strong>Turbo Shield Pro</strong> em 6 camadas e um <strong>Kit Dev estilo Antigravity</strong> pronto para programar com IA sem precisar de API Key.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/craftlab-ai/ferrum-browser/releases/download/v0.5.0/FerrumBrowser-v0.5.0-win-x64.exe">⬇ Baixar Ferrum v0.5.0 (Windows x64)</a>
+      <a class="btn alt" href="https://github.com/craftlab-ai/ferrum-browser">Código no GitHub</a>
+      <a class="btn alt" href="#demo">▶ Assistir Demo</a>
+    </div>
+    <div class="hero-meta">
+      <span>● Binário portátil: 8.4 MB</span>
+      <span>● Windows 10/11 (WebView2 nativo)</span>
+      <span>● Zero telemetria · 100% Open Source</span>
+    </div>
+  </section>
+
+  <div class="stage-wrap" id="demo">
+    <div class="video-frame">
+      <div class="video-chrome">
+        <div class="dots"><i></i><i></i><i></i><span style="margin-left:8px">ferrum-browser.exe — Gravação real v0.5.0 (1280×720)</span></div>
+        <div class="video-actions">
+          <button type="button" id="muteBtn">🔇 Ativar Som</button>
+          <a href="assets/ferrum-demo.mp4" download="FerrumBrowser-v0.5-Demo.mp4">⬇ Baixar Vídeo MP4</a>
+        </div>
+      </div>
+      <video id="demoVideo" controls autoplay muted loop playsinline preload="metadata" poster="assets/shots/ferrum_a3_dark_newtab.png">
+        <source src="assets/ferrum-demo.mp4" type="video/mp4">
+        Seu navegador não suporta vídeo HTML5. <a href="assets/ferrum-demo.mp4">Baixe a demonstração em MP4</a>.
+      </video>
+    </div>
+  </div>
+</div>
+
+<section id="arquitetura">
+  <div class="wrap">
+    <div class="kicker">01 / Arquitetura &amp; Performance</div>
+    <h2>Casca ultraleve em Rust. Renderização web completa do Chromium.</h2>
+    <p class="lead">Em vez de carregar um segundo Chromium/Electron apenas para desenhar abas e botões, o Ferrum renderiza toda a interface em CPU 2D pura com <code>softbuffer</code> e ativa o WebView2 sob demanda — com restauração <em>lazy</em> de sessão e hibernação real de abas.</p>
+
+    <div class="pillars">
+      <div class="pillar">
+        <span class="idx">~13 MB</span>
+        <h3>RAM na Nova Aba</h3>
+        <p>Shell em Rust + <code>softbuffer</code> sem heaps DX12/Vulkan ociosos na interface. Abas em segundo plano hibernam via <code>TrySuspend</code>.</p>
+      </div>
+      <div class="pillar">
+        <span class="idx">8.4 MB</span>
+        <h3>Executável Único</h3>
+        <p>Baixe e execute direto com duplo clique. Sem instalador pesado, sem Electron e sem dependências extras no Windows 11.</p>
+      </div>
+      <div class="pillar">
+        <span class="idx">6 CAMADAS</span>
+        <h3>Turbo Shield Pro</h3>
+        <p>Bloqueio de anúncios, rastreadores, caixas cosméticas, popups LGPD/cookies, parâmetros UTM e anti-fingerprinting + GPC.</p>
+      </div>
+      <div class="pillar">
+        <span class="idx">ZERO API</span>
+        <h3>Assinatura Antigravity</h3>
+        <p>Kit Dev integrado à CLI oficial <code>agy</code> com memória de conversas no SQLite — mais suporte opcional a Gemini, Ollama e OpenAI.</p>
+      </div>
+    </div>
+
+    <div class="bench" aria-label="Comparativo de memória da interface">
+      <div class="bench-row">
+        <span>Ferrum Shell (Rust CPU 2D)</span>
+        <div class="bench-bar"><div class="bench-fill ferrum" style="width:6%"></div></div>
+        <span style="color:var(--lime)">~13 MB</span>
+      </div>
+      <div class="bench-row">
+        <span>Shell Rust GPU (wgpu DX12)</span>
+        <div class="bench-bar"><div class="bench-fill" style="width:78%"></div></div>
+        <span>~292 MB</span>
+      </div>
+      <div class="bench-row">
+        <span>Navegadores Electron / Chromium UI</span>
+        <div class="bench-bar"><div class="bench-fill" style="width:100%"></div></div>
+        <span>350+ MB</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="interface">
+  <div class="wrap">
+    <div class="kicker">02 / Design A3 Stealth Monochrome</div>
+    <h2>Industrial, silencioso e sob seu controle total.</h2>
+    <p class="lead">Barra lateral vertical retrátil (<code>Ctrl+B</code>), abas numeradas, relógio local, busca padrão no Google, troca instantânea entre <strong>Preto (#0B0C0E)</strong> e <strong>Claro Branco (#FAFAFA)</strong> e textura de fundo configurável (Grade 36px, Pontos ou Liso).</p>
+
+    <div class="filters" id="galleryTabs">
+      <button class="flt active" data-shot="dark">Stealth Dark</button>
+      <button class="flt" data-shot="light">Claro Branco</button>
+      <button class="flt" data-shot="web">Web + Shield</button>
+      <button class="flt" data-shot="shield">Configurações 6 Camadas</button>
+      <button class="flt" data-shot="hybrid">Kit Dev Híbrido</button>
+      <button class="flt" data-shot="studio-dark">Studio Tela Cheia Dark</button>
+      <button class="flt" data-shot="studio-light">Studio Tela Cheia Light</button>
+    </div>
+
+    <div class="gallery-stage">
+      <img id="galleryImg" src="assets/shots/ferrum_a3_dark_newtab.png" alt="Ferrum Browser — Nova Aba A3 Stealth Monochrome Dark" loading="lazy">
+      <div class="gallery-caption">
+        <strong id="galleryTitle">01 / NOVA ABA A3 STEALTH MONOCHROME</strong>
+        <span id="galleryDesc">Barra lateral vertical retrátil (224px / 48px), busca Google, índice 01–06 e ~13 MB de RAM privada.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="shield">
+  <div class="wrap">
+    <div class="kicker">03 / Turbo Shield Pro · Privacidade Nativa</div>
+    <h2>Seis camadas independentes contra anúncios e coleta de dados.</h2>
+    <p class="lead">Cada camada pode ser ligada ou desligada em <code>ferrum://settings</code> — além de allowlist por domínio com um clique na barra lateral.</p>
+    <ol class="rules">
+      <li>
+        <span class="n">01</span>
+        <div>
+          <h3>Bloqueador de Anúncios (Rede)</h3>
+          <p>Intercepta requisições antes da conexão no WebView2 contra Google Ads, DoubleClick, Taboola, Outbrain, MGID, redes brasileiras e padrões de URL publicitárias.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">02</span>
+        <div>
+          <h3>Anti-Rastreadores &amp; Telemetria</h3>
+          <p>Corta pixels sociais (Meta, TikTok, LinkedIn, X), Google Analytics, gravadores de sessão (Hotjar, Clarity, FullStory) e data brokers.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">03</span>
+        <div>
+          <h3>Filtro Cosmético Automático</h3>
+          <p>Injeta CSS cirúrgico na criação do documento para eliminar caixas vazias, banners laterais e containers patrocinados residuais.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">04</span>
+        <div>
+          <h3>Remoção de Popups de Cookies &amp; LGPD</h3>
+          <p>Oculta modais invasivos de consentimento (OneTrust, Cookiebot, Didomi) e desbloqueia a rolagem travada das páginas.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">05</span>
+        <div>
+          <h3>Limpeza de Links de Rastreamento</h3>
+          <p>Remove automaticamente mais de 35 parâmetros ocultos (<code>utm_*</code>, <code>fbclid</code>, <code>gclid</code>, <code>ttclid</code>, <code>igshid</code>) ao navegar ou clicar.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">06</span>
+        <div>
+          <h3>Anti-Fingerprinting + GPC / Tracking Estrito</h3>
+          <p>Ativa o nível Estrito do Chromium WebView2, envia <code>Sec-GPC: 1</code> e <code>DNT: 1</code> e mitiga vazamentos de Canvas, Bateria e Topics API.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="kitdev">
+  <div class="wrap">
+    <div class="kicker">04 / Kit Dev · Antigravity Agentic Studio</div>
+    <h2>Do navegador comum ao ambiente de programação agêntico em um atalho.</h2>
+    <p class="lead">Ative o Kit Dev em <code>ferrum://settings</code> ou pressione <code>Ctrl+Shift+D</code>. Trabalhe lado a lado com o preview web ou expanda para <strong>Tela Cheia (F11)</strong>.</p>
+
+    <div class="row">
+      <div>
+        <span class="badge">ASSINATURA ANTIGRAVITY · ZERO API KEY</span>
+        <h3>Chat Agêntico com Histórico no SQLite</h3>
+        <p>Integrado à CLI oficial <code>agy</code> com memória multi-turno (<code>--conversation</code>) e troca rápida de modelos (Gemini 4 Hydrogen/Neon, Claude Sonnet/Opus 5.5). Também suporta Gemini API, Ollama Local e OpenAI/OpenRouter via WinHTTP nativo.</p>
+        <div class="tags">
+          <span>+ Nova Conversa</span>
+          <span>✦ Modelo &amp; Turbo/Plan/Edits</span>
+          <span>SQLite WAL</span>
+          <span>Zero API Key</span>
+        </div>
+      </div>
+      <div class="shot">
+        <img src="assets/shots/ferrum_dev_fullscreen_dark.png" alt="Kit Dev Antigravity Agentic Studio em Tela Cheia" loading="lazy">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="shot">
+        <img src="assets/shots/ferrum_dev_hybrid.png" alt="Modo Híbrido: preview WebView2 lado a lado com o Studio Agêntico" loading="lazy">
+      </div>
+      <div>
+        <span class="badge">MODO HÍBRIDO + CONSOLE WEB AO VIVO</span>
+        <h3>Preview WebView2, Arquivos e Terminal no Mesmo Lugar</h3>
+        <p>Inspecione sua aplicação rodando ao vivo ao lado do agente, capture erros JavaScript do Console Web automaticamente, abra e edite arquivos do workspace e rode comandos PowerShell assíncronos sem sair do navegador.</p>
+        <div class="tags">
+          <span>Split Preview</span>
+          <span>Open File</span>
+          <span>Terminal Async</span>
+          <span>Console Web JS</span>
+          <span>Tela Cheia F11</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="kicker">05 / Instalação &amp; Atalhos</div>
+    <h2>Comece em 5 segundos no Windows 10/11.</h2>
+    <p class="lead">Baixe o executável pronto na aba Releases ou compile do zero com Cargo em Rust.</p>
+
+    <div class="cli-box">
+      <div class="cli-head">
+        <div class="cli-tabs" id="cliTabs">
+          <button class="cli-tab active" data-cli="exe">Windows .exe (Direto)</button>
+          <button class="cli-tab" data-cli="rust">Compilar com Rust</button>
+          <button class="cli-tab" data-cli="flags">Flags de Inicialização</button>
+        </div>
+        <button class="copy-btn" id="copyBtn" type="button">Copiar</button>
+      </div>
+      <pre class="cli-pre" id="cliCode"># Baixar executável portátil v0.5.0 via PowerShell
+Invoke-WebRequest -Uri "https://github.com/craftlab-ai/ferrum-browser/releases/download/v0.5.0/FerrumBrowser-v0.5.0-win-x64.exe" -OutFile "FerrumBrowser.exe"
+.\FerrumBrowser.exe</pre>
+    </div>
+
+    <div class="shortcuts">
+      <div class="sc"><span>Recolher / expandir barra lateral</span><kbd>Ctrl+B</kbd></div>
+      <div class="sc"><span>Abrir Kit Dev (Agentic Studio)</span><kbd>Ctrl+Shift+D</kbd></div>
+      <div class="sc"><span>Tela Cheia sem bordas</span><kbd>F11</kbd></div>
+      <div class="sc"><span>Alternar Turbo Shield global</span><kbd>Ctrl+Shift+S</kbd></div>
+      <div class="sc"><span>Nova aba (0 MB Chromium)</span><kbd>Ctrl+T</kbd></div>
+      <div class="sc"><span>Nova aba privada (InPrivate)</span><kbd>Ctrl+Shift+N</kbd></div>
+      <div class="sc"><span>Fixar / desafixar aba</span><kbd>Ctrl+Shift+P</kbd></div>
+      <div class="sc"><span>Focar barra de endereço</span><kbd>Ctrl+L</kbd></div>
+      <div class="sc"><span>DevTools do Chromium</span><kbd>F12</kbd></div>
+    </div>
+  </div>
+</section>
+
+<section style="border-top:0;padding-top:0">
+  <div class="wrap">
+    <div class="mission">
+      <div class="kicker">Open Source · CraftLab AI</div>
+      <h2>Construído em público, sem rastreadores e pronto para evoluir com você.</h2>
+      <p class="lead" style="margin-top:12px">Dê uma estrela no repositório para ajudar o projeto a alcançar mais devs Rust e entusiastas de privacidade.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/craftlab-ai/ferrum-browser/releases/download/v0.5.0/FerrumBrowser-v0.5.0-win-x64.exe">⬇ Baixar Ferrum Browser v0.5.0</a>
+        <a class="btn alt" href="https://github.com/craftlab-ai/ferrum-browser">★ Dar Star no GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h4>CraftLab AI / Ferrum Browser</h4>
+        <p>Navegador desktop ultraleve em Rust com design A3 Stealth Monochrome, Turbo Shield Pro e Kit Dev Antigravity Studio. Licenciado sob MIT.</p>
+      </div>
+      <div>
+        <h4>Download</h4>
+        <a href="https://github.com/craftlab-ai/ferrum-browser/releases/latest">Release v0.5.0 (.exe)</a>
+        <a href="https://github.com/craftlab-ai/ferrum-browser/releases/download/v0.5.0/SHA256SUMS.txt">SHA256 Checksum</a>
+        <a href="assets/ferrum-demo.mp4">Vídeo Demo (MP4)</a>
+      </div>
+      <div>
+        <h4>Repositório</h4>
+        <a href="https://github.com/craftlab-ai/ferrum-browser">Código Fonte</a>
+        <a href="https://github.com/craftlab-ai/ferrum-browser/issues">Reportar Bug / Sugestão</a>
+        <a href="https://github.com/craftlab-ai/ferrum-browser/blob/main/CONTRIBUTING.md">Como Contribuir</a>
+        <a href="https://github.com/craftlab-ai/ferrum-browser/blob/main/SECURITY.md">Segurança</a>
+      </div>
+      <div>
+        <h4>CraftLab AI</h4>
+        <a href="https://craftlab-ai.github.io/">Portal CraftLab AI</a>
+        <a href="https://github.com/craftlab-ai">Organização GitHub</a>
+        <a href="https://github.com/craftlab-ai/ferrum-browser/blob/main/LICENSE">Licença MIT</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+const themeBtn = document.getElementById('themeToggle');
+const savedTheme = localStorage.getItem('ferrum-landing-theme');
+if (savedTheme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+themeBtn.addEventListener('click', () => {
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  document.documentElement.setAttribute('data-theme', isLight ? 'dark' : 'light');
+  localStorage.setItem('ferrum-landing-theme', isLight ? 'dark' : 'light');
+});
+
+const video = document.getElementById('demoVideo');
+const muteBtn = document.getElementById('muteBtn');
+muteBtn.addEventListener('click', () => {
+  video.muted = !video.muted;
+  muteBtn.textContent = video.muted ? '🔇 Ativar Som' : '🔊 Silenciar';
+  if (!video.muted && video.paused) video.play();
+});
+
+const SHOTS = {
+  dark: {
+    src: 'assets/shots/ferrum_a3_dark_newtab.png',
+    title: '01 / NOVA ABA A3 STEALTH MONOCHROME',
+    desc: 'Barra lateral vertical retrátil (224px / 48px), busca Google, índice 01–06 e ~13 MB de RAM privada.'
+  },
+  light: {
+    src: 'assets/shots/ferrum_a3_light_newtab.png',
+    title: '02 / MODO CLARO BRANCO (#FAFAFA)',
+    desc: 'Alternância instantânea entre Preto e Claro Branco (incluindo barra DWM do Windows 11) com grade 36px.'
+  },
+  web: {
+    src: 'assets/shots/ferrum_a3_web.png',
+    title: '03 / NAVEGAÇÃO CHROMIUM + TURBO SHIELD PRO',
+    desc: 'Renderização acelerada via WebView2 com contador de bloqueios e allowlist por site na barra lateral.'
+  },
+  shield: {
+    src: 'assets/shots/ferrum_a3_settings_shield.png',
+    title: '04 / TURBO SHIELD PRO — 6 CAMADAS CONFIGURÁVEIS',
+    desc: 'Controle granular em ferrum://settings para anúncios, rastreadores, CSS cosmético, LGPD, URLs e anti-fingerprint.'
+  },
+  hybrid: {
+    src: 'assets/shots/ferrum_dev_hybrid.png',
+    title: '05 / KIT DEV — MODO HÍBRIDO SPLIT',
+    desc: 'Site rodando ao vivo no WebView2 lado a lado com o Agentic Studio, Console Web e botão para expandir em Tela Cheia.'
+  },
+  'studio-dark': {
+    src: 'assets/shots/ferrum_dev_fullscreen_dark.png',
+    title: '06 / ANTIGRAVITY AGENTIC STUDIO (TELA CHEIA DARK)',
+    desc: 'Conversas no SQLite, composer com seleção de modelo/modo, Open File, Terminal e integração oficial agy.'
+  },
+  'studio-light': {
+    src: 'assets/shots/ferrum_dev_fullscreen_light.png',
+    title: '07 / ANTIGRAVITY AGENTIC STUDIO (TELA CHEIA LIGHT)',
+    desc: 'Mesma densidade editorial e foco agêntico também no tema Claro Branco, com suporte a F11 sem bordas.'
+  }
+};
+
+document.querySelectorAll('#galleryTabs .flt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#galleryTabs .flt').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const s = SHOTS[btn.dataset.shot];
+    document.getElementById('galleryImg').src = s.src;
+    document.getElementById('galleryImg').alt = s.title;
+    document.getElementById('galleryTitle').textContent = s.title;
+    document.getElementById('galleryDesc').textContent = s.desc;
+  });
+});
+
+const CLI_SNIPPETS = {
+  exe: `# Baixar executável portátil v0.5.0 via PowerShell
+Invoke-WebRequest -Uri "https://github.com/craftlab-ai/ferrum-browser/releases/download/v0.5.0/FerrumBrowser-v0.5.0-win-x64.exe" -OutFile "FerrumBrowser.exe"
+.\\FerrumBrowser.exe`,
+  rust: `git clone https://github.com/craftlab-ai/ferrum-browser.git
+cd ferrum-browser
+cargo test
+cargo build --release
+.\\target\\release\\ferrum-browser.exe`,
+  flags: `# Abrir direto no tema Claro Branco
+.\\FerrumBrowser.exe --theme light
+
+# Abrir direto no Kit Dev (Studio Agêntico em Tela Cheia) apontando para seu projeto
+.\\FerrumBrowser.exe --dev-full --workspace "C:\\meu-projeto"`
+};
+
+const cliPre = document.getElementById('cliCode');
+document.querySelectorAll('#cliTabs .cli-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('#cliTabs .cli-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    cliPre.textContent = CLI_SNIPPETS[tab.dataset.cli];
+  });
+});
+
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(cliPre.textContent);
+  const b = document.getElementById('copyBtn');
+  b.textContent = 'Copiado!';
+  setTimeout(() => (b.textContent = 'Copiar'), 1400);
+});
+</script>
+</body>
+</html>

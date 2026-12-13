@@ -1,0 +1,18 @@
+name: Feature Request
+description: Sugerir uma nova funcionalidade ou melhoria para o Ferrum Browser
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema ou necessidade isso resolve?
+      placeholder: Descreva o cenário de uso.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solução proposta
+      placeholder: Como gostaria que funcionasse no Ferrum Browser?
+    validations:
+      required: true
