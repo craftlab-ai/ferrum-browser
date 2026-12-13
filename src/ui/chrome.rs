@@ -14,6 +14,15 @@ use crate::ui::theme::{self, CanvasBackdrop, Palette, ThemeMode};
 
 pub const FIND_BAR_HEIGHT: f32 = 36.0;
 pub const DOWNLOAD_BAR_HEIGHT: f32 = 38.0;
+pub const BUG_BAR_HEIGHT: f32 = 36.0;
+
+#[derive(Debug, Clone)]
+pub struct BugReportNotice {
+    pub file_name: String,
+    pub path: String,
+    pub error_count: usize,
+    pub saved_ok: bool,
+}
 
 #[derive(Debug, Clone)]
 pub struct DownloadItem {
@@ -88,6 +97,8 @@ pub enum UiAction {
     OpenAntigravityLogin,
     ToggleDevAutoPageCtx,
     SaveDevSettings,
+    CaptureBugReport,
+    DismissBugReport,
 }
 
 pub struct ChromeState<'a> {
@@ -107,6 +118,7 @@ pub struct ChromeState<'a> {
     pub shield_enabled: bool,
     pub total_blocked: u64,
     pub suspendable_count: usize,
+    pub console_error_count: usize,
 }
 
 /// Renders the A3 Stealth Monochrome vertical left sidebar (`224px` expanded / `48px` collapsed).
@@ -429,7 +441,12 @@ fn render_expanded_sidebar(
     );
 
     // Row 3: Scrollable numbered vertical tabs (`01 Nova Aba`, `02 CraftLab AI`, ...)
-    let scroll_h = (col.available_height() - 28.0).max(60.0);
+    let bottom_actions_h = if state.suspendable_count >= 2 {
+        66.0
+    } else {
+        38.0
+    };
+    let scroll_h = (col.available_height() - bottom_actions_h).max(60.0);
     egui::ScrollArea::vertical()
         .max_height(scroll_h)
         .auto_shrink([false, false])
@@ -485,6 +502,49 @@ fn render_expanded_sidebar(
         if hib_resp.clicked() {
             actions.push(UiAction::SuspendAllInactive);
         }
+    }
+
+    // Always-visible Capture Bug action button
+    let (bug_rect, bug_resp) = col.allocate_exact_size(Vec2::new(inner_w, 26.0), Sense::click());
+    col.painter().rect(
+        bug_rect,
+        CornerRadius::same(7),
+        if bug_resp.hovered() {
+            p.bg_hover
+        } else {
+            p.bg_elevated
+        },
+        Stroke::new(
+            1.0,
+            if bug_resp.hovered() || state.console_error_count > 0 {
+                p.accent_border
+            } else {
+                p.border_line
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    let bug_label = if state.console_error_count > 0 {
+        format!("● CAPTURAR BUG ({})", state.console_error_count)
+    } else {
+        "⌖ CAPTURAR BUG".to_string()
+    };
+    col.painter().text(
+        Pos2::new(bug_rect.left() + 10.0, bug_rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        bug_label,
+        FontId::monospace(9.8),
+        if bug_resp.hovered() || state.console_error_count > 0 {
+            p.ink
+        } else {
+            p.muted
+        },
+    );
+    let bug_resp = bug_resp.on_hover_text(
+        "Capturar relatório de bug (salva em disco e copia diagnóstico da aba + console)",
+    );
+    if bug_resp.clicked() {
+        actions.push(UiAction::CaptureBugReport);
     }
 
     // Row 4: Whisper-quiet Monochrome Footer (Shield · Settings · Theme · DevTools · Collapse)
@@ -905,6 +965,35 @@ fn render_collapsed_rail(
         actions.push(UiAction::ToggleThemeMode);
     }
 
+    let bug_rail_btn = foot
+        .add(
+            egui::Button::new(
+                RichText::new("BUG")
+                    .font(FontId::monospace(9.0))
+                    .strong()
+                    .color(if state.console_error_count > 0 {
+                        p.ink
+                    } else {
+                        p.muted
+                    }),
+            )
+            .fill(p.bg_elevated)
+            .stroke(Stroke::new(
+                1.0,
+                if state.console_error_count > 0 {
+                    p.accent_border
+                } else {
+                    p.border_line
+                },
+            ))
+            .corner_radius(CornerRadius::same(5))
+            .min_size(Vec2::new(32.0, 22.0)),
+        )
+        .on_hover_text("Capturar relatório de bug (salva em disco e copia diagnóstico)");
+    if bug_rail_btn.clicked() {
+        actions.push(UiAction::CaptureBugReport);
+    }
+
     if state.dev_mode_enabled
         && foot
             .add(
@@ -1180,6 +1269,100 @@ pub fn render_download_bar(
         });
 
     DOWNLOAD_BAR_HEIGHT
+}
+
+pub fn render_bug_report_bar(
+    ui: &mut egui::Ui,
+    notice: Option<&BugReportNotice>,
+    p: &Palette,
+    actions: &mut Vec<UiAction>,
+) -> f32 {
+    let Some(notice) = notice else {
+        return 0.0;
+    };
+
+    egui::Panel::bottom("ferrum_bug_report_bar")
+        .exact_size(BUG_BAR_HEIGHT)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(Frame::new().fill(p.bg_surface).inner_margin(Margin::same(0)))
+        .show(ui, |ui| {
+            let rect = ui
+                .allocate_exact_size(
+                    Vec2::new(ui.available_width(), BUG_BAR_HEIGHT),
+                    Sense::hover(),
+                )
+                .0;
+            ui.painter().line_segment(
+                [
+                    Pos2::new(rect.left(), rect.top() + 0.5),
+                    Pos2::new(rect.right(), rect.top() + 0.5),
+                ],
+                Stroke::new(1.0, p.border_line),
+            );
+
+            let inner = rect.shrink2(Vec2::new(10.0, 6.0));
+            let mut bar = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(inner)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            bar.spacing_mut().item_spacing.x = 8.0;
+
+            bar.label(
+                RichText::new("BUG CAPTURADO")
+                    .font(FontId::monospace(10.0))
+                    .strong()
+                    .color(p.ink),
+            );
+
+            let status_msg = if notice.saved_ok {
+                format!(
+                    "{} · {} erro(s) JS · copiado para área de transferência",
+                    notice.file_name, notice.error_count
+                )
+            } else {
+                format!(
+                    "{} erro(s) JS · copiado para área de transferência",
+                    notice.error_count
+                )
+            };
+            bar.label(RichText::new(status_msg).size(11.5).color(p.muted));
+
+            if notice.saved_ok
+                && !notice.path.is_empty()
+                && bar
+                    .add(
+                        egui::Button::new(
+                            RichText::new("ABRIR PASTA")
+                                .font(FontId::monospace(9.5))
+                                .color(p.ink),
+                        )
+                        .fill(p.bg_elevated)
+                        .stroke(Stroke::new(1.0, p.border_line))
+                        .corner_radius(CornerRadius::same(5))
+                        .min_size(Vec2::new(72.0, 20.0)),
+                    )
+                    .clicked()
+            {
+                actions.push(UiAction::RevealDownload(notice.path.clone()));
+            }
+
+            bar.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("×").size(14.0).color(p.muted))
+                            .fill(Color32::TRANSPARENT)
+                            .min_size(Vec2::new(22.0, 22.0)),
+                    )
+                    .clicked()
+                {
+                    actions.push(UiAction::DismissBugReport);
+                }
+            });
+        });
+
+    BUG_BAR_HEIGHT
 }
 
 fn nav_icon_button(ui: &mut egui::Ui, label: &str, enabled: bool, p: &Palette) -> bool {

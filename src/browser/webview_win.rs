@@ -29,7 +29,7 @@ use webview2_com::{
         COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
         COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
         COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE,
-        COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
         COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
         COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING,
         COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
@@ -242,8 +242,6 @@ impl WebTabHandle {
         {
             let level = if !shield.is_enabled() {
                 COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE
-            } else if shield.is_feature_enabled(ShieldFeature::StrictPrivacy) {
-                COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT
             } else {
                 COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED
             };
@@ -607,7 +605,15 @@ fn attach_windows_hooks(
                 unsafe {
                     if args.Uri(&mut uri).is_ok() {
                         let url = take_pwstr(uri);
-                        if !url.is_empty() {
+                        let mut has_popup_features = false;
+                        if let Ok(features) = args.WindowFeatures() {
+                            let mut has_size = BOOL(0);
+                            let mut has_pos = BOOL(0);
+                            let _ = features.HasSize(&mut has_size);
+                            let _ = features.HasPosition(&mut has_pos);
+                            has_popup_features = has_size.as_bool() || has_pos.as_bool();
+                        }
+                        if !should_preserve_native_popup(&url, has_popup_features) {
                             let _ = args.SetHandled(true);
                             let _ = proxy.send_event(BrowserEvent::NewWindowRequested {
                                 url,
@@ -1002,6 +1008,32 @@ fn attach_windows_hooks(
     }
 }
 
+pub fn should_preserve_native_popup(url: &str, has_popup_features: bool) -> bool {
+    if has_popup_features {
+        return true;
+    }
+    let trimmed = url.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("about:blank")
+        || trimmed.to_ascii_lowercase().starts_with("javascript:")
+    {
+        return true;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if let Some(host) = crate::browser::shield::extract_host_slice(&lower)
+        && crate::browser::shield::is_auth_host(host)
+    {
+        return true;
+    }
+    lower.contains("/oauth/")
+        || lower.contains("/oauth2/")
+        || lower.contains("/i/oauth2")
+        || lower.contains("/gsi/")
+        || lower.contains("/login/oauth/")
+        || lower.contains("/sso/")
+        || lower.contains("/authorize?")
+}
+
 pub fn clamp_zoom(factor: f64) -> f64 {
     (factor * 100.0).round().clamp(50.0, 300.0) / 100.0
 }
@@ -1092,5 +1124,35 @@ mod tests {
         assert_eq!(super::clamp_zoom(0.1), 0.5);
         assert_eq!(super::clamp_zoom(1.251), 1.25);
         assert_eq!(super::clamp_zoom(5.0), 3.0);
+    }
+
+    #[test]
+    fn preserves_oauth_and_sized_native_popups_only() {
+        assert!(super::should_preserve_native_popup("https://example.com/a", true));
+        assert!(super::should_preserve_native_popup("", false));
+        assert!(super::should_preserve_native_popup("about:blank", false));
+        assert!(super::should_preserve_native_popup("javascript:void(0)", false));
+        assert!(super::should_preserve_native_popup(
+            "https://accounts.google.com/o/oauth2/v2/auth?client_id=1",
+            false
+        ));
+        assert!(super::should_preserve_native_popup(
+            "https://github.com/login/oauth/authorize?client_id=1",
+            false
+        ));
+        assert!(super::should_preserve_native_popup(
+            "https://x.com/i/oauth2/authorize?state=1",
+            false
+        ));
+
+        // Regular target="_blank" links should open as Ferrum tabs
+        assert!(!super::should_preserve_native_popup(
+            "https://example.com/article",
+            false
+        ));
+        assert!(!super::should_preserve_native_popup(
+            "https://github.com/craftlab-ai/ferrum-browser",
+            false
+        ));
     }
 }

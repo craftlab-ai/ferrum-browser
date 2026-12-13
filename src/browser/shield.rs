@@ -584,7 +584,7 @@ impl TurboShield {
             return None;
         }
         if let Some(host) = parsed.host_str()
-            && self.is_host_allowed(host)
+            && (self.is_host_allowed(host) || is_auth_navigation_url(host, parsed.path()))
         {
             return None;
         }
@@ -651,8 +651,11 @@ impl TurboShield {
             script.push_str(concat!(
                 "try{Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true,configurable:true});",
                 "Object.defineProperty(navigator,'doNotTrack',{get:()=>'1',configurable:true});",
-                "if('getBattery' in navigator){Object.defineProperty(navigator,'getBattery',{value:()=>Promise.reject(new Error('blocked')),configurable:true});}",
-                "if('browsingTopics' in document){Object.defineProperty(document,'browsingTopics',{value:()=>Promise.resolve([]),configurable:true});}",
+                "if('browsingTopics' in document){Object.defineProperty(document,'browsingTopics',{value:()=>Promise.resolve([]),configurable:true});}}catch(_){}",
+                "const _authFpHosts=['accounts.google.com','x.com','twitter.com','appleid.apple.com','login.microsoftonline.com','login.live.com','arkoselabs.com','challenges.cloudflare.com','hcaptcha.com','recaptcha.net'];",
+                "const _skipFp=_authFpHosts.some(d=>_h===d||_h.endsWith('.'+d));",
+                "if(!_skipFp){",
+                "try{if('getBattery' in navigator){Object.defineProperty(navigator,'getBattery',{value:()=>Promise.reject(new Error('blocked')),configurable:true});}",
                 "Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>4,configurable:true});",
                 "if('deviceMemory' in navigator){Object.defineProperty(navigator,'deviceMemory',{get:()=>4,configurable:true});}}catch(_){}",
                 "try{const _seed=(Math.random()*7+1)|0;",
@@ -660,6 +663,7 @@ impl TurboShield {
                 "CanvasRenderingContext2D.prototype.getImageData=function(x,y,w,h){const d=_origGetImageData.call(this,x,y,w,h);if(d&&d.data&&d.data.length>4){d.data[0]=(d.data[0]^(_seed&1));}return d;};",
                 "const _origToDataURL=HTMLCanvasElement.prototype.toDataURL;",
                 "HTMLCanvasElement.prototype.toDataURL=function(){try{const c=this.getContext('2d');if(c&&this.width>0&&this.height>0&&this.width<=512){const px=c.getImageData(0,0,1,1);px.data[0]=px.data[0]^(_seed&1);c.putImageData(px,0,0);}}catch(_){}return _origToDataURL.apply(this,arguments);};}catch(_){}",
+                "}",
             ));
         }
 
@@ -741,6 +745,40 @@ pub fn extract_host_slice(raw_url: &str) -> Option<&str> {
     }
     let host = host_port.split_once(':').map(|(h, _)| h).unwrap_or(host_port);
     Some(host)
+}
+
+pub const AUTH_HOSTS: &[&str] = &[
+    "accounts.google.com",
+    "appleid.apple.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+];
+
+pub fn is_auth_host(host: &str) -> bool {
+    let lower_host = host.trim_end_matches('.').to_ascii_lowercase();
+    AUTH_HOSTS
+        .iter()
+        .any(|h| lower_host == *h || lower_host.ends_with(&format!(".{h}")))
+}
+
+fn path_has_auth_segment(lower_path: &str) -> bool {
+    if lower_path.contains("/i/flow/login") {
+        return true;
+    }
+    lower_path.split('/').any(|seg| {
+        matches!(
+            seg,
+            "oauth" | "oauth2" | "gsi" | "login" | "signin" | "sign-in" | "sso" | "authorize"
+        )
+    })
+}
+
+pub fn is_auth_navigation_url(host: &str, path: &str) -> bool {
+    if is_auth_host(host) {
+        return true;
+    }
+    let lower_path = path.to_ascii_lowercase();
+    path_has_auth_segment(&lower_path)
 }
 
 #[cfg(test)]
@@ -852,5 +890,49 @@ mod tests {
         assert!(shield.should_block_url("https://tracker.mycorp.io/ping"));
         shield.remove_custom_rule("mycorp.io");
         assert!(!shield.should_block_url("https://tracker.mycorp.io/ping"));
+    }
+
+    #[test]
+    fn preserves_auth_and_oauth_navigation_urls() {
+        let shield = TurboShield::new(true);
+
+        assert!(is_auth_host("accounts.google.com"));
+        assert!(is_auth_host("sub.login.microsoftonline.com."));
+        assert!(!is_auth_host("example.com"));
+
+        // OAuth / login flows must keep all query parameters intact
+        assert!(
+            shield
+                .clean_tracking_url(
+                    "https://accounts.google.com/o/oauth2/v2/auth?client_id=1&utm_source=app"
+                )
+                .is_none()
+        );
+        assert!(
+            shield
+                .clean_tracking_url("https://x.com/i/flow/login?utm_medium=web&redirect=1")
+                .is_none()
+        );
+        assert!(
+            shield
+                .clean_tracking_url("https://github.com/login/oauth/authorize?client_id=abc&fbclid=1")
+                .is_none()
+        );
+
+        // Regular content mentioning oauth/login in a slug should still be cleaned
+        let cleaned = shield
+            .clean_tracking_url("https://blog.example.com/posts/oauth-guide?utm_source=newsletter")
+            .expect("content slug should still strip tracking params");
+        assert_eq!(cleaned, "https://blog.example.com/posts/oauth-guide");
+    }
+
+    #[test]
+    fn skips_aggressive_fingerprinting_on_auth_and_captcha_hosts() {
+        let shield = TurboShield::new(true);
+        let js = shield.build_document_script();
+        assert!(js.contains("_authFpHosts"));
+        assert!(js.contains("accounts.google.com"));
+        assert!(js.contains("challenges.cloudflare.com"));
+        assert!(js.contains("if(!_skipFp){"));
     }
 }

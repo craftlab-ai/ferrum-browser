@@ -27,8 +27,9 @@ use crate::dev::workspace::{read_workspace_file, scan_workspace_files, write_wor
 use crate::events::{BrowserEvent, BrowserShortcut, DownloadStatus};
 use crate::storage::db::{BookmarkEntry, OmniboxSuggestion, SpeedDialEntry, Storage};
 use crate::ui::chrome::{
-    ChromeState, DOWNLOAD_BAR_HEIGHT, DownloadItem, FIND_BAR_HEIGHT, FindBarState, UiAction,
-    render_download_bar, render_find_bar, render_left_sidebar,
+    BUG_BAR_HEIGHT, BugReportNotice, ChromeState, DOWNLOAD_BAR_HEIGHT, DownloadItem,
+    FIND_BAR_HEIGHT, FindBarState, UiAction, render_bug_report_bar, render_download_bar,
+    render_find_bar, render_left_sidebar,
 };
 use crate::ui::dev_workspace::{
     ConsoleEntry, DEV_DOCK_WIDTH, DevAction, DevSubTab, DevWorkspaceState, RightToolDrawer,
@@ -75,6 +76,8 @@ pub struct FerrumApp {
     add_shortcut_draft: AddShortcutDraft,
     find_bar: FindBarState,
     downloads: Vec<DownloadItem>,
+    bug_report_notice: Option<BugReportNotice>,
+    pending_clipboard_text: Option<String>,
     address_draft: String,
     new_tab_search_draft: String,
     omnibox_has_focus: bool,
@@ -260,6 +263,8 @@ impl FerrumApp {
             add_shortcut_draft: AddShortcutDraft::default(),
             find_bar: FindBarState::default(),
             downloads: Vec::new(),
+            bug_report_notice: None,
+            pending_clipboard_text: None,
             address_draft: String::new(),
             new_tab_search_draft: String::new(),
             omnibox_has_focus: false,
@@ -1043,6 +1048,12 @@ impl FerrumApp {
                     self.persist_dev_settings();
                     self.dev.files = scan_workspace_files(&self.dev.workspace_dir);
                 }
+                UiAction::CaptureBugReport => {
+                    self.capture_bug_report();
+                }
+                UiAction::DismissBugReport => {
+                    self.bug_report_notice = None;
+                }
             }
         }
         window.request_redraw();
@@ -1700,6 +1711,12 @@ impl ApplicationHandler<BrowserEvent> for FerrumApp {
                     } else {
                         DOWNLOAD_BAR_HEIGHT
                     };
+                    let bug_h = if self.bug_report_notice.is_some() {
+                        BUG_BAR_HEIGHT
+                    } else {
+                        0.0
+                    };
+                    let bottom_expected_h = dl_h + bug_h;
                     let dev_fullscreen_active = self.dev.is_fullscreen_visible();
                     let visible_insets = if is_native_page || dev_fullscreen_active {
                         None
@@ -1709,7 +1726,7 @@ impl ApplicationHandler<BrowserEvent> for FerrumApp {
                             left: (computed_left_w as f64 * scale).ceil() as usize,
                             right: (computed_right_w as f64 * scale).ceil() as usize,
                             top: (find_h as f64 * scale).ceil() as usize,
-                            bottom: (dl_h as f64 * scale).ceil() as usize,
+                            bottom: (bottom_expected_h as f64 * scale).ceil() as usize,
                         })
                     };
 
@@ -1745,11 +1762,17 @@ impl ApplicationHandler<BrowserEvent> for FerrumApp {
                     let selected_suggestion = &mut self.selected_suggestion;
                     let find_bar = &mut self.find_bar;
                     let downloads = &self.downloads;
+                    let bug_report_notice = self.bug_report_notice.as_ref();
+                    let pending_clip = self.pending_clipboard_text.take();
+                    let console_error_count = dev.console_log.len();
                     let speed_dial = &self.speed_dial;
                     let bookmarks = &self.bookmarks;
                     let add_draft = &mut self.add_shortcut_draft;
 
                     repaint_delay = renderer.render(&window, visible_insets, |ui| {
+                        if let Some(clip) = pending_clip.as_deref() {
+                            ui.ctx().copy_text(clip.to_string());
+                        }
                         if dev.is_fullscreen_visible() {
                             render_agentic_studio(ui, dev, backdrop, &palette, &mut dev_actions);
                         } else {
@@ -1770,6 +1793,7 @@ impl ApplicationHandler<BrowserEvent> for FerrumApp {
                                 shield_enabled,
                                 total_blocked,
                                 suspendable_count,
+                                console_error_count,
                             };
                             // Panel::left + Panel::right first -> Top/Bottom/CentralPanel fill strictly the center viewport!
                             computed_left_w =
@@ -1779,7 +1803,13 @@ impl ApplicationHandler<BrowserEvent> for FerrumApp {
                             computed_top_h =
                                 render_find_bar(ui, find_bar, &palette, &mut ui_actions);
                             computed_bottom_h =
-                                render_download_bar(ui, downloads, &palette, &mut ui_actions);
+                                render_download_bar(ui, downloads, &palette, &mut ui_actions)
+                                    + render_bug_report_bar(
+                                        ui,
+                                        bug_report_notice,
+                                        &palette,
+                                        &mut ui_actions,
+                                    );
 
                             match active_kind {
                                 TabKind::NativeNewTab => {
@@ -1875,5 +1905,290 @@ impl ApplicationHandler<BrowserEvent> for FerrumApp {
 
         let next_tick = self.last_periodic_tick + PERIODIC_TICK_INTERVAL;
         event_loop.set_control_flow(ControlFlow::WaitUntil(next_tick));
+    }
+}
+
+struct BugReportInput<'a> {
+    timestamp_unix: u64,
+    active_title: &'a str,
+    active_url: &'a str,
+    active_kind: &'a str,
+    is_private: bool,
+    is_loading: bool,
+    zoom_factor: f64,
+    total_tabs: usize,
+    suspendable_tabs: usize,
+    shield_enabled: bool,
+    site_allowlisted: bool,
+    total_blocked: u64,
+    shield_features: Vec<(&'static str, bool)>,
+    theme_mode: &'a str,
+    dev_mode_enabled: bool,
+    console_log: &'a [ConsoleEntry],
+    page_snapshot: &'a str,
+}
+
+fn format_bug_report(input: &BugReportInput<'_>) -> String {
+    let mut out = String::with_capacity(2048);
+    out.push_str("# Ferrum Browser — Bug Report\n\n");
+    out.push_str("## Ambiente\n");
+    out.push_str(&format!("- **Versão:** v{}\n", env!("CARGO_PKG_VERSION")));
+    out.push_str(&format!(
+        "- **Sistema:** {} ({})\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    out.push_str(&format!("- **Timestamp (Unix):** {}\n", input.timestamp_unix));
+    out.push_str(&format!("- **Tema:** {}\n", input.theme_mode));
+    out.push_str(&format!(
+        "- **Kit Dev Mode:** {}\n\n",
+        if input.dev_mode_enabled { "ativo" } else { "inativo" }
+    ));
+
+    out.push_str("## Aba Ativa\n");
+    out.push_str(&format!("- **Título:** {}\n", input.active_title));
+    out.push_str(&format!("- **URL:** {}\n", input.active_url));
+    out.push_str(&format!("- **Tipo:** {}\n", input.active_kind));
+    out.push_str(&format!(
+        "- **Modo Privado:** {}\n",
+        if input.is_private { "sim" } else { "não" }
+    ));
+    out.push_str(&format!(
+        "- **Carregando:** {}\n",
+        if input.is_loading { "sim" } else { "não" }
+    ));
+    out.push_str(&format!("- **Zoom:** {:.0}%\n", input.zoom_factor * 100.0));
+    out.push_str(&format!(
+        "- **Abas abertas:** {} (hibernáveis: {})\n\n",
+        input.total_tabs, input.suspendable_tabs
+    ));
+
+    out.push_str("## Turbo Shield Pro\n");
+    out.push_str(&format!(
+        "- **Status:** {}\n",
+        if input.shield_enabled { "ativo" } else { "desativado" }
+    ));
+    out.push_str(&format!(
+        "- **Site na allowlist:** {}\n",
+        if input.site_allowlisted { "sim" } else { "não" }
+    ));
+    out.push_str(&format!("- **Total bloqueado:** {}\n", input.total_blocked));
+    for (name, on) in &input.shield_features {
+        out.push_str(&format!(
+            "- **{}:** {}\n",
+            name,
+            if *on { "on" } else { "off" }
+        ));
+    }
+    out.push('\n');
+
+    out.push_str(&format!(
+        "## Console Web JS ({} registro(s))\n",
+        input.console_log.len()
+    ));
+    if input.console_log.is_empty() {
+        out.push_str("_Nenhum erro ou aviso capturado na aba atual._\n\n");
+    } else {
+        out.push_str("```text\n");
+        let start = input.console_log.len().saturating_sub(30);
+        for entry in &input.console_log[start..] {
+            out.push_str(&format!("[{}] {}\n", entry.level, entry.text));
+        }
+        out.push_str("```\n\n");
+    }
+
+    if !input.page_snapshot.trim().is_empty() {
+        out.push_str("## Último Snapshot DOM\n```text\n");
+        let snippet: String = input.page_snapshot.chars().take(1500).collect();
+        out.push_str(&snippet);
+        if !snippet.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str("```\n\n");
+    }
+
+    out.push_str("## Descrição do Bug\n");
+    out.push_str("- **O que aconteceu:** \n");
+    out.push_str("- **Comportamento esperado:** \n");
+    out.push_str("- **Passos para reproduzir:** \n");
+    out
+}
+
+impl FerrumApp {
+    fn capture_bug_report(&mut self) {
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        let (
+            active_title,
+            active_url,
+            active_kind,
+            is_private,
+            is_loading,
+            zoom_factor,
+            total_tabs,
+            suspendable_tabs,
+            shield_enabled,
+            site_allowlisted,
+            total_blocked,
+            shield_features,
+        ) = if let Some(tabs) = &self.tabs {
+            let active = tabs.active_meta();
+            let title = active
+                .map(|t| t.title.clone())
+                .unwrap_or_else(|| "Sem aba ativa".to_string());
+            let url = active
+                .map(|t| t.url.clone())
+                .unwrap_or_default();
+            let kind = active
+                .map(|t| format!("{:?}", t.kind))
+                .unwrap_or_else(|| "Unknown".to_string());
+            let priv_mode = active.is_some_and(|t| t.is_private);
+            let loading = active.is_some_and(|t| t.is_loading);
+            let zoom = active.map(|t| t.zoom_factor).unwrap_or(1.0);
+            let shield = tabs.shield();
+            let allowlisted = extract_host_slice(&url)
+                .map(|h| shield.is_host_allowed(h))
+                .unwrap_or(false);
+            let features = vec![
+                ("BlockAds", shield.is_feature_enabled(ShieldFeature::BlockAds)),
+                (
+                    "BlockTrackers",
+                    shield.is_feature_enabled(ShieldFeature::BlockTrackers),
+                ),
+                (
+                    "CosmeticFilter",
+                    shield.is_feature_enabled(ShieldFeature::CosmeticFilter),
+                ),
+                (
+                    "BlockCookieBanners",
+                    shield.is_feature_enabled(ShieldFeature::BlockCookieBanners),
+                ),
+                (
+                    "StripTrackingParams",
+                    shield.is_feature_enabled(ShieldFeature::StripTrackingParams),
+                ),
+                (
+                    "StrictPrivacy",
+                    shield.is_feature_enabled(ShieldFeature::StrictPrivacy),
+                ),
+            ];
+            (
+                title,
+                url,
+                kind,
+                priv_mode,
+                loading,
+                zoom,
+                tabs.tabs_snapshot().len(),
+                tabs.suspendable_background_count(),
+                shield.is_enabled(),
+                allowlisted,
+                shield.total_blocked(),
+                features,
+            )
+        } else {
+            (
+                "Sem aba ativa".to_string(),
+                String::new(),
+                "None".to_string(),
+                false,
+                false,
+                1.0,
+                0,
+                0,
+                false,
+                false,
+                0,
+                Vec::new(),
+            )
+        };
+
+        let theme_label = format!("{:?}", self.theme_mode);
+        let report_md = format_bug_report(&BugReportInput {
+            timestamp_unix: ts,
+            active_title: &active_title,
+            active_url: &active_url,
+            active_kind: &active_kind,
+            is_private,
+            is_loading,
+            zoom_factor,
+            total_tabs,
+            suspendable_tabs,
+            shield_enabled,
+            site_allowlisted,
+            total_blocked,
+            shield_features,
+            theme_mode: &theme_label,
+            dev_mode_enabled: self.dev.enabled,
+            console_log: &self.dev.console_log,
+            page_snapshot: &self.dev.page_snapshot,
+        });
+
+        let file_name = format!("ferrum-bug-{ts}.md");
+        let base_dir = dirs::download_dir()
+            .or_else(dirs::data_local_dir)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("ferrum-bug-reports");
+
+        let (saved_ok, saved_path) = match std::fs::create_dir_all(&base_dir) {
+            Ok(()) => {
+                let full_path = base_dir.join(&file_name);
+                match std::fs::write(&full_path, &report_md) {
+                    Ok(()) => (true, full_path.to_string_lossy().into_owned()),
+                    Err(_) => (false, String::new()),
+                }
+            }
+            Err(_) => (false, String::new()),
+        };
+
+        self.pending_clipboard_text = Some(report_md);
+        self.bug_report_notice = Some(BugReportNotice {
+            file_name,
+            path: saved_path,
+            error_count: self.dev.console_log.len(),
+            saved_ok,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BugReportInput, format_bug_report};
+    use crate::ui::dev_workspace::ConsoleEntry;
+
+    #[test]
+    fn formats_structured_bug_report_with_console_and_shield_state() {
+        let logs = vec![ConsoleEntry {
+            level: "ERROR".to_string(),
+            text: "TypeError: cannot read property 'x'".to_string(),
+        }];
+        let md = format_bug_report(&BugReportInput {
+            timestamp_unix: 1_700_000_000,
+            active_title: "Login",
+            active_url: "https://accounts.google.com/signin",
+            active_kind: "Web",
+            is_private: false,
+            is_loading: false,
+            zoom_factor: 1.0,
+            total_tabs: 3,
+            suspendable_tabs: 1,
+            shield_enabled: true,
+            site_allowlisted: false,
+            total_blocked: 42,
+            shield_features: vec![("StrictPrivacy", true), ("BlockAds", true)],
+            theme_mode: "Dark",
+            dev_mode_enabled: false,
+            console_log: &logs,
+            page_snapshot: "URL: https://accounts.google.com/signin",
+        });
+
+        assert!(md.contains("# Ferrum Browser — Bug Report"));
+        assert!(md.contains("https://accounts.google.com/signin"));
+        assert!(md.contains("[ERROR] TypeError: cannot read property 'x'"));
+        assert!(md.contains("**StrictPrivacy:** on"));
+        assert!(md.contains("## Último Snapshot DOM"));
     }
 }
