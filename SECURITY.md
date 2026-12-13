@@ -1,18 +1,18 @@
 # Security Policy
 
-## Versões Suportadas
+## Supported Versions
 
-| Versão | Suporte de Segurança |
+| Version | Supported |
 | --- | --- |
-| `0.5.x` | Suportada |
-| `< 0.5.0` | Atualizar para `0.5.x` |
+| `0.5.x` | Yes |
+| `< 0.5.0` | Please upgrade to `0.5.x` |
 
-## Arquitetura de Segurança do Ferrum Browser
+## Security Architecture
 
-- O motor de renderização web é isolado no **Chromium (Microsoft Edge WebView2)** atualizado automaticamente pelo sistema operacional.
-- O **Kit Dev Studio** utiliza a CLI oficial `agy` (para assinatura Antigravity) ou requisições diretas via WinHTTP para endpoints configurados pelo usuário, sem telemetria oculta e sem enviar dados de navegação a terceiros.
-- O explorador de arquivos do workspace bloqueia *path traversal* fora do diretório selecionado pelo usuário.
+- Web rendering is sandboxed inside **Chromium (Microsoft Edge WebView2)**, automatically kept up to date by Windows.
+- **Dev Kit Studio** invokes the documented official `agy` CLI (for Antigravity subscriptions) or calls user-configured LLM endpoints directly over native Windows WinHTTP — with zero hidden telemetry.
+- The built-in workspace file explorer strictly prevents path traversal outside the user-selected project folder.
 
-## Como Reportar uma Vulnerabilidade
+## Reporting a Vulnerability
 
-Não abra issues públicas para falhas de segurança exploráveis. Use o recurso **Report a vulnerability** (GitHub Security Advisories) neste repositório com passos de reprodução e impacto estimado.
+Please do not open public issues for exploitable vulnerabilities. Use **Report a vulnerability** (GitHub Security Advisories) in this repository with reproduction steps and estimated impact.

@@ -1,39 +1,39 @@
 name: Bug Report
-description: Reportar um erro ou comportamento inesperado no Ferrum Browser
+description: Report an unexpected error or behavior in Ferrum Browser
 labels: ["bug"]
 body:
   - type: textarea
     id: what-happened
     attributes:
-      label: O que aconteceu?
-      placeholder: Descreva o bug de forma clara e objetiva.
+      label: What happened?
+      placeholder: Describe the bug clearly and concisely.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Como reproduzir
+      label: Steps to reproduce
       placeholder: |
-        1. Abrir o Ferrum Browser
-        2. Ir até...
-        3. Observar o erro
+        1. Launch Ferrum Browser
+        2. Navigate to...
+        3. Observe the error
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
-      label: Área afetada
+      label: Affected area
       options:
-        - Navegação / WebView2
-        - Interface A3 Stealth Monochrome / Tema
-        - Turbo Shield Pro (Bloqueador)
-        - Kit Dev / Antigravity Studio
-        - Persistência / SQLite
-        - Build / Executável
+        - Browsing / WebView2
+        - A3 Stealth Monochrome UI / Themes
+        - Turbo Shield Pro (Ad & Tracker Blocker)
+        - Dev Kit / Antigravity Studio
+        - Persistence / SQLite
+        - Build / Executable
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Versão do Ferrum Browser & Windows
-      placeholder: "Ex.: v0.5.0 / Windows 11 24H2"
+      label: Ferrum Browser & Windows Version
+      placeholder: "e.g. v0.5.0 / Windows 11 24H2"
