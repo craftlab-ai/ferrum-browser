@@ -1,0 +1,38 @@
+[package]
+name = "ferrum-browser"
+version = "0.2.0"
+edition = "2024"
+description = "Navegador desktop ultraleve baseado em Chromium (WebView2) com interface 100% nativa em Rust (CraftLab Edition)"
+
+[dependencies]
+dirs = "6"
+egui = "0.38"
+egui-winit = "0.38"
+raw-window-handle = "0.6"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json = "1"
+softbuffer = "0.4"
+url = "2.5"
+winit = { version = "0.30", features = ["rwh_06"] }
+wry = "0.58"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Networking_WinHttp",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "windows")'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
